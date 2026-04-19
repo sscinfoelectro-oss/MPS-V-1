@@ -106,11 +106,11 @@ function HomePage({ stats, garages, services }) {
         </div>
       </section>
 
-      <section className="diagnostic-section">
-        <div className="section-heading">
-          <h2>Diagnostic intelligent</h2>
-          <p>Visualisez la santé de votre flotte et les codes de panne en un seul endroit.</p>
-        </div>
+         <section className="diagnostic-section">
+           <div className="section-heading">
+             <h2>Chiffres clés de MechanicSmart</h2>
+             <p>Découvrez les statistiques en temps réel de notre plateforme automobile.</p>
+           </div>
            <div className="cards-grid">
              <div className="stats-card">
                <h3>{stats.totalUsers || 0}</h3>
@@ -585,8 +585,8 @@ function AboutPage({ stats, garages, services }) {
 
         <section className="diagnostic-section">
           <div className="section-heading">
-            <h2>Diagnostic intelligent</h2>
-            <p>Visualisez la santé de votre flotte et les codes de panne en un seul endroit.</p>
+            <h2>Chiffres clés de MechanicSmart</h2>
+            <p>Découvrez les statistiques en temps réel de notre plateforme automobile.</p>
           </div>
           <div className="cards-grid">
             <div className="stats-card">

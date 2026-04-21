@@ -425,6 +425,26 @@ a {
   box-shadow: 0 0 0 3px rgba(255, 3, 3, 0.15);
 }
 
+/* ✅ خفض الشعار فقط على الشاشات الكبيرة والحواسيب - لا تؤثر على الهواتف اطلاقا */
+@media (min-width: 901px) {
+  .hero-logo-wrap {
+    margin-top: 120px;
+  }
+
+  .hero-title {
+    font-size: 1.8rem !important;
+    margin-top: 60px !important;
+  }
+
+  .hero-description {
+    margin-bottom: 45px !important;
+  }
+
+  .hero-actions {
+    margin-top: -60px !important;
+  }
+}
+
 @media (max-width: 768px) {
   .header-bar {
     flex-direction: row;

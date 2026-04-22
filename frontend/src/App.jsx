@@ -101,7 +101,11 @@ function HomePage({ stats, garages, services }) {
           <h1 className="hero-title" data-text="Entretienez votre véhicule en toute simplicité">Entretienez votre véhicule en toute simplicité</h1>
           <p className="hero-description">Réservez un garage, suivez le diagnostic en temps réel et profitez d'un service automobile fiable près de chez vous.</p>
           <div className="hero-actions">
-            <Link to="/garages" className="btn btn-primary">Trouver un garage</Link>
+            <Link to="/garages">
+              <button className="hero-glow-btn">
+                <span>Trouver un garage</span>
+              </button>
+            </Link>
           </div>
         </div>
       </section>
@@ -256,6 +260,42 @@ function GarageFinder() {
     ))
   }, [search, garages])
 
+  // ✅ وظيفة التصويت للجراج
+  const handleVoteGarage = async (garageId, type) => {
+    try {
+      const response = await fetch(`/api/garages/${garageId}/vote`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type })
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        // ✅ تحديث القائمة مباشرة بعد التصويت بنجاح بالقيم الجديدة من الخادم
+        setGarages(prevGarages => prevGarages.map(g => {
+          if (g.id === garageId) {
+            return {
+              ...g,
+              votes_up: result.votes_up,
+              votes_down: result.votes_down,
+              reviews_count: result.reviews_count
+            }
+          }
+          return g;
+        }));
+        
+        // ✅ تخزين حالة التصويت في localStorage لمنع التصويت المتكرر
+        const votedGarages = JSON.parse(localStorage.getItem('voted_garages') || '{}');
+        votedGarages[garageId] = type;
+        localStorage.setItem('voted_garages', JSON.stringify(votedGarages));
+        
+        alert('✅ شكرا لك على تصويتك!');
+      }
+    } catch (err) {
+      alert('❌ حدث خطأ أثناء التصويت');
+    }
+  }
+
   // ✅ وظيفة زر حجز او الاتصال بالجراج
   const handleContactGarage = (garage) => {
     if (!garage.phone) {
@@ -296,11 +336,41 @@ function GarageFinder() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px' }}>
             {filteredGarages.map(garage => (
               <div key={garage.id} style={{ background: '#000000', padding: '20px', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.1)' }}>
-                <h3 style={{ color: '#ffffff', marginTop: 0 }}>{garage.name}</h3>
-                <p style={{ color: '#f8fafc' }}>📍 {garage.location}</p>
-                <p style={{ color: '#f8fafc' }}>⭐ {garage.rating}/5</p>
+                 <h3 style={{ color: '#ffffff', marginTop: 0 }}>{garage.name}</h3>
+                 <p style={{ color: '#f8fafc' }}>📍 {garage.location}</p>
+                 <p style={{ color: '#f8fafc' }}>⭐ {garage.rating}/5</p>
+                 <p style={{ color: '#f8fafc' }}>👍 {garage.votes_up} | 👎 {garage.votes_down} | 💬 {garage.reviews_count || 0}</p>
                 <p style={{ color: '#f8fafc' }}>Services: {JSON.parse(garage.services || '[]').join(', ')}</p>
-                <button className="btn btn-primary" style={{ marginTop: '10px' }} onClick={() => handleContactGarage(garage)}>Réserver</button>
+                
+                {localStorage.getItem('user_token') && (
+                  <div style={{display: 'flex', gap: '10px', marginTop: '8px', marginBottom: '12px'}}>
+                    <button 
+                      className="btn btn-secondary"
+                      style={{
+                        flex: 1,
+                        padding: '10px 16px',
+                        fontSize: '0.9rem'
+                      }}
+                      onClick={() => handleVoteGarage(garage.id, 'up')}
+                     >👍 J'aime</button>
+                     <button 
+                      className="btn btn-primary"
+                      style={{
+                        flex: 1,
+                        padding: '10px 16px',
+                        fontSize: '0.9rem'
+                      }}
+                      onClick={() => handleVoteGarage(garage.id, 'down')}
+                     >👎 Je n'aime pas</button>
+                  </div>
+                )}
+
+                <div style={{display: 'flex', gap: '10px', marginTop: '10px'}}>
+                  <button className="btn btn-primary" style={{flex: 1}} onClick={() => handleContactGarage(garage)}>📞 Appeler</button>
+                  {garage.latitude && garage.longitude && (
+                     <button className="btn btn-secondary" style={{flex: 1}} onClick={() => window.open(`https://www.google.com/maps/search/?api=1&query=${garage.latitude},${garage.longitude}`, '_blank')}>📍 Google Maps</button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -691,6 +761,7 @@ function AdminDashboard() {
 
       if (res.ok && data.user.role === 'admin') {
         localStorage.setItem('admin_token', data.token)
+        localStorage.setItem('user_token', data.token)
         setLoggedIn(true)
         setMessage('✅ Connexion réussie !')
         // ✅ 🔥 بعد تسجيل الدخول بنجاح نقوم بجلب كل البيانات فورا!
@@ -1006,32 +1077,103 @@ function AdminDashboard() {
                   <input placeholder="Adresse complète" value={newGarage.address} onChange={e => setNewGarage({...newGarage, address: e.target.value})} className="form-input" />
                   <input placeholder="Horaires de travail" value={newGarage.working_hours} onChange={e => setNewGarage({...newGarage, working_hours: e.target.value})} className="form-input" />
                   <input placeholder="Services (séparés par virgule)" value={newGarage.services} onChange={e => setNewGarage({...newGarage, services: e.target.value})} className="form-input" />
+                  
+                  <div style={{color: 'white', marginBottom: '10px'}}>
+                    <label style={{fontWeight: 'bold'}}>Statut du garage:</label>
+                    <div style={{display: 'flex', gap: '20px', marginTop: '8px'}}>
+                      <label style={{display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer'}}>
+                        <input 
+                          type="radio" 
+                          name="garageStatus" 
+                          checked={newGarage.verified !== false} 
+                          onChange={() => setNewGarage({...newGarage, verified: true, source: 'local'})}
+                        />
+                        <span style={{background: '#22c55e', color: '#000', padding: '2px 8px', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 'bold'}}>✔ vérifié | partner MechanicSmart</span>
+                      </label>
+                      <label style={{display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer'}}>
+                        <input 
+                          type="radio" 
+                          name="garageStatus" 
+                          checked={newGarage.verified === false} 
+                          onChange={() => setNewGarage({...newGarage, verified: false, source: 'Google Maps'})}
+                        />
+                        <span style={{background: '#f59e0b', color: '#000', padding: '2px 8px', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 'bold'}}>⏳ Non vérifié | Google Maps</span>
+                      </label>
+                    </div>
+                  </div>
+
                   <button className="btn btn-primary" onClick={handleAddGarage}>✅ Enregistrer</button>
                 </div>
               </div>
             )}
 
-            <div style={{display: 'grid', gap: '12px', marginTop: '15px'}}>
-              {garages.map(garage => (
-                <div key={garage.id} style={{
-                  background: '#0f172a',
-                  padding: '15px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center'
-                }}>
-                  <div>
-                    <strong style={{color: 'white'}}>{garage.name}</strong>
-                    <p style={{color: '#94a3b8', fontSize: '0.9rem', margin: '3px 0'}}>📍 {garage.location} ⭐ {garage.rating}/5</p>
-                  </div>
-                  <button onClick={() => handleDeleteGarage(garage.id)} style={{background: '#dc2626', border: 'none', color: 'white', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer'}}>
-                    🗑️ Supprimer
-                  </button>
-                </div>
-              ))}
-            </div>
+             <div style={{display: 'grid', gap: '12px', marginTop: '15px'}}>
+               {garages.map(garage => (
+                 <div key={garage.id} style={{
+                   background: garage.verified === 0 ? '#1a0f00' : '#0f1a0f',
+                   padding: '15px',
+                   borderRadius: '10px',
+                   border: garage.verified === 0 ? '2px solid #f59e0b' : '2px solid #22c55e',
+                   display: 'flex',
+                   justifyContent: 'space-between',
+                   alignItems: 'center'
+                 }}>
+                   <div>
+                     <strong style={{color: 'white'}}>{garage.name}</strong>
+                     <p style={{color: '#94a3b8', fontSize: '0.9rem', margin: '3px 0'}}>📍 {garage.location} ⭐ {garage.rating}/5</p>
+                     {garage.verified === 0 ? (
+                       <span style={{
+                         background: '#f59e0b',
+                         color: '#000000',
+                         padding: '2px 8px',
+                         borderRadius: '4px',
+                         fontSize: '0.75rem',
+                         fontWeight: 'bold'
+                       }}>⏳ Non vérifié | {garage.source}</span>
+                     ) : (
+                       <span style={{
+                         background: '#22c55e',
+                         color: '#000000',
+                         padding: '2px 8px',
+                         borderRadius: '4px',
+                         fontSize: '0.75rem',
+                         fontWeight: 'bold'
+                       }}>✔ vérifié | partner MechanicSmart</span>
+                     )}
+                   </div>
+                   <div style={{display: 'flex', gap: '10px'}}>
+                     {garage.verified === 0 && (
+                       <button 
+                         onClick={async () => {
+                           const token = localStorage.getItem('admin_token');
+                           try {
+                             const res = await fetch(`/api/garages/external/${garage.id}/verify`, {
+                               method: 'POST',
+                               headers: { 
+                                 'Authorization': `Bearer ${token}`
+                               }
+                             });
+                             if (res.ok) {
+                               alert('✅ تم اعتماد الجراج بنجاح!');
+                               loadAdminData();
+                             } else {
+                               const data = await res.text();
+                               alert('❌ خطأ: ' + data);
+                             }
+                           } catch(err) {
+                             alert('❌ خطأ في الاتصال بالخادم: ' + err.message);
+                           }
+                         }} 
+                         style={{background: '#16a34a', border: 'none', color: 'white', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer'}}
+                       >✅ Approuver</button>
+                     )}
+                     <button onClick={() => handleDeleteGarage(garage.id)} style={{background: '#dc2626', border: 'none', color: 'white', padding: '6px 12px', borderRadius: '6px', cursor: 'pointer'}}>
+                       🗑️ Supprimer
+                     </button>
+                   </div>
+                 </div>
+               ))}
+             </div>
           </div>
         </section>
 

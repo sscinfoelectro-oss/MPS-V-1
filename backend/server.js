@@ -114,6 +114,57 @@ app.get('/api/garages', (req, res) => {
   res.json({ garages });
 });
 
+// 📍 واجهات جراجات Google Maps الخارجية
+app.get('/api/garages/external', (req, res) => {
+  const sqlGarages = 'SELECT * FROM garages WHERE verified = 0 AND source = "Google Maps" ORDER BY rating DESC';
+  logTime(sqlGarages);
+  const garages = db.prepare(sqlGarages).all();
+  res.json({ garages });
+});
+
+// ✅ واجهة الموافقة على الجراج (تحويله إلى معتمد)
+app.post('/api/garages/external/:id/verify', authenticateToken, isAdmin, (req, res) => {
+  const { id } = req.params;
+  try {
+    db.prepare('UPDATE garages SET verified = 1 WHERE id = ?').run(id);
+    res.json({ success: true, message: '✅ تم اعتماد الجراج بنجاح' });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// 👍 نظام التصويت للجراجات
+app.post('/api/garages/:id/vote', (req, res) => {
+  const { id } = req.params;
+  const { type } = req.body; // 'up' or 'down'
+  
+  try {
+    if (type === 'up') {
+      db.prepare('UPDATE garages SET votes_up = votes_up + 1, reviews_count = reviews_count + 1 WHERE id = ?').run(id);
+      res.json({ success: true, message: '✅ تم إضافة تصويت إيجابي' });
+    } else if (type === 'down') {
+      // استخدام MAX لضمان أن reviews_count لا يصبح أقل من 0 أبداً
+      db.prepare('UPDATE garages SET votes_down = votes_down + 1, reviews_count = MAX(0, reviews_count - 1) WHERE id = ?').run(id);
+      res.json({ success: true, message: '✅ تم إضافة تصويت سلبي' });
+    } else {
+      res.status(400).json({ error: 'نوع التصويت غير صالح' });
+    }
+    
+    // إرجاع القيم المحدثة في الرد
+    const updatedGarage = db.prepare('SELECT votes_up, votes_down, reviews_count FROM garages WHERE id = ?').get(id);
+    res.json({ 
+      success: true, 
+      votes_up: updatedGarage.votes_up,
+      votes_down: updatedGarage.votes_down,
+      reviews_count: updatedGarage.reviews_count,
+      message: type === 'up' ? '✅ تم إضافة تصويت إيجابي' : '✅ تم إضافة تصويت سلبي'
+    });
+
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 // 🔧 واجهات الخدمات المنزلية
 app.get('/api/services', (req, res) => {
   const sqlServices = 'SELECT * FROM services ORDER BY rating DESC';

@@ -54,6 +54,13 @@ db.exec(`
     phone TEXT,
     address TEXT,
     working_hours TEXT,
+    image_url TEXT,
+    source TEXT DEFAULT 'local',
+    verified BOOLEAN DEFAULT 1,
+    latitude REAL,
+    longitude REAL,
+    votes_up INTEGER DEFAULT 0,
+    votes_down INTEGER DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
